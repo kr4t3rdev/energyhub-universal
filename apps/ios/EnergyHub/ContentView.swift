@@ -13,6 +13,7 @@ struct ContentView: View {
     }
 
     var body: some View {
+        NavigationStack {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 VStack(alignment: .leading, spacing: 8) {
@@ -139,16 +140,19 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(organizations, id: \.id) { org in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(org.name)
-                                    .fontWeight(.semibold)
-                                Text(org.role)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                            NavigationLink(destination: OrganizationSitesView(organization: org, authToken: authSession.accessToken ?? "")) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(org.name)
+                                        .fontWeight(.semibold)
+                                    Text(org.role)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding()
+                                .background(Color.secondary.opacity(0.1))
+                                .cornerRadius(12)
                             }
-                            .padding()
-                            .background(Color.secondary.opacity(0.1))
-                            .cornerRadius(12)
                         }
                     }
 
@@ -168,6 +172,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
             .padding()
+        }
         }
         .task {
             await authSession.restoreSession()
@@ -200,5 +205,119 @@ struct ContentView: View {
         }
 
         isLoadingOrganizations = false
+    }
+}
+
+private struct OrganizationSitesView: View {
+    let organization: Organization
+    let authToken: String
+
+    @State private var sites: [SiteSummary] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            Section(organization.name) {
+                if isLoading {
+                    ProgressView("Cargando sitios…")
+                } else if let errorMessage {
+                    Text(errorMessage).foregroundStyle(.red)
+                } else if sites.isEmpty {
+                    ContentUnavailableView("Sin sitios", systemImage: "building.2", description: Text("Esta organización aún no tiene sitios registrados."))
+                } else {
+                    ForEach(sites) { site in
+                        NavigationLink(destination: SiteDetailsView(organization: organization, site: site, authToken: authToken)) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(site.name).fontWeight(.semibold)
+                                Text(site.timezone).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Sitios")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loadSites() }
+        .refreshable { await loadSites() }
+    }
+
+    private func loadSites() async {
+        isLoading = true
+        errorMessage = nil
+        do {
+            sites = try await SiteApiProvider(authToken: authToken).getSites(organizationID: organization.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
+    }
+}
+
+private struct SiteDetailsView: View {
+    let organization: Organization
+    let site: SiteSummary
+    let authToken: String
+
+    @State private var overview: SiteOverviewResponse?
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            if isLoading {
+                ProgressView("Cargando resumen…")
+            } else if let errorMessage {
+                Text(errorMessage).foregroundStyle(.red)
+            } else if let overview {
+                Section("Lecturas") {
+                    if overview.readings.isEmpty {
+                        Text("Sin lecturas disponibles").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(Array(overview.readings.enumerated()), id: \.offset) { _, reading in
+                            HStack {
+                                Text(reading.label)
+                                Spacer()
+                                Text(formatReading(reading.value, unit: reading.unit))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                Section("Dispositivos") {
+                    if overview.devices.isEmpty {
+                        Text("Sin dispositivos registrados").foregroundStyle(.secondary)
+                    } else {
+                        ForEach(overview.devices) { device in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(device.name).fontWeight(.semibold)
+                                Text(device.kind).font(.caption).foregroundStyle(.secondary)
+                                Text(deviceStatusLabel(DeviceSummary(id: device.id, name: device.name, kind: device.kind, status: device.status, note: "")))
+                            }
+                        }
+                    }
+                }
+                Section("Actualización") {
+                    Text(overview.updatedAt ?? "Sin lecturas registradas")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(site.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loadOverview() }
+        .refreshable { await loadOverview() }
+    }
+
+    private func loadOverview() async {
+        isLoading = true
+        errorMessage = nil
+        do {
+            overview = try await SiteApiProvider(authToken: authToken).getOverview(organizationID: organization.id, siteID: site.id)
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
     }
 }

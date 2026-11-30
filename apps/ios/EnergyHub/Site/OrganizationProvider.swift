@@ -23,6 +23,33 @@ final class OrganizationApiProvider {
     }
 }
 
+final class SiteApiProvider {
+    private let client: ApiClient?
+
+    init(authToken: String? = nil) {
+        self.client = ApiClient(fromBundle: .main, authToken: authToken)
+    }
+
+    func getSites(organizationID: String) async throws -> [SiteSummary] {
+        guard let client else { throw ApiClientError.baseUrlNotConfigured }
+        let path = "/v1/organizations/\(pathSegment(organizationID))/sites"
+        let data = try await client.get(path: path)
+        return try JSONDecoder().decode(SiteListResponse.self, from: data).items
+    }
+
+    func getOverview(organizationID: String, siteID: String) async throws -> SiteOverviewResponse {
+        guard let client else { throw ApiClientError.baseUrlNotConfigured }
+        let path = "/v1/organizations/\(pathSegment(organizationID))/sites/\(pathSegment(siteID))/overview"
+        let data = try await client.get(path: path)
+        return try JSONDecoder().decode(SiteOverviewResponse.self, from: data)
+    }
+
+    private func pathSegment(_ value: String) -> String {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+}
+
 /**
  * Indica si la aplicación está configurada para hablar con la API real.
  */

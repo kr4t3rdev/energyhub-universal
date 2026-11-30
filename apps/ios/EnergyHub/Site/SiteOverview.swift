@@ -1,5 +1,36 @@
 import Foundation
 
+struct SiteSummary: Codable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let timezone: String
+}
+
+struct SiteListResponse: Codable, Sendable {
+    let items: [SiteSummary]
+}
+
+struct ApiReadingSummary: Codable, Sendable {
+    let label: String
+    let value: Double?
+    let unit: String
+    let measuredAt: String?
+}
+
+struct ApiDeviceSummary: Codable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let kind: String
+    let status: String?
+}
+
+struct SiteOverviewResponse: Codable, Sendable {
+    let site: SiteSummary
+    let readings: [ApiReadingSummary]
+    let devices: [ApiDeviceSummary]
+    let updatedAt: String?
+}
+
 struct Reading {
     let label: String
     let value: Double?
