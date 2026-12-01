@@ -44,13 +44,15 @@ func main() {
 }
 
 type apiConfig struct {
+	authProvider      string
 	auth              authn.Auth0Config
+	betterAuth        authn.BetterAuthConfig
 	databaseURL       string
 	corsAllowedOrigin string
 }
 
 func (c apiConfig) authenticationEnabled() bool {
-	return c.auth.Issuer != "" && c.auth.Audience != ""
+	return apiapp.Config{AuthProvider: c.authProvider, Auth: c.auth, BetterAuth: c.betterAuth}.AuthenticationEnabled()
 }
 
 // loadAPIConfig reads the deployment configuration. Authentication and the
@@ -61,7 +63,13 @@ func loadAPIConfig(getenv func(string) string) (apiConfig, error) {
 	if err != nil {
 		return apiConfig{}, err
 	}
-	return apiConfig{auth: config.Auth, databaseURL: config.DatabaseURL, corsAllowedOrigin: config.CORSAllowedOrigin}, nil
+	return apiConfig{
+		authProvider:      config.AuthProvider,
+		auth:              config.Auth,
+		betterAuth:        config.BetterAuth,
+		databaseURL:       config.DatabaseURL,
+		corsAllowedOrigin: config.CORSAllowedOrigin,
+	}, nil
 }
 
 func run() error {
@@ -77,7 +85,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if config.authenticationEnabled() && config.auth.UsesLoopbackHTTPIssuer() && !isLoopbackListenAddr(addr) {
+	usesLoopbackHTTP := config.authProvider == "auth0" && config.auth.UsesLoopbackHTTPIssuer() ||
+		config.authProvider == "better-auth" && config.betterAuth.UsesLoopbackHTTPIssuer()
+	if config.authenticationEnabled() && usesLoopbackHTTP && !isLoopbackListenAddr(addr) {
 		return fmt.Errorf("the development issuer over plain HTTP requires a loopback listen address, got %q", addr)
 	}
 
@@ -151,5 +161,11 @@ func isLoopbackListenAddr(addr string) bool {
 // resources it owns. The database pool stays open for the lifetime of the
 // server, so it is not closed here.
 func buildRouter(ctx context.Context, config apiConfig) (http.Handler, func(), error) {
-	return apiapp.BuildRouter(ctx, apiapp.Config{Auth: config.auth, DatabaseURL: config.databaseURL, CORSAllowedOrigin: config.corsAllowedOrigin})
+	return apiapp.BuildRouter(ctx, apiapp.Config{
+		AuthProvider:      config.authProvider,
+		Auth:              config.auth,
+		BetterAuth:        config.betterAuth,
+		DatabaseURL:       config.databaseURL,
+		CORSAllowedOrigin: config.corsAllowedOrigin,
+	})
 }

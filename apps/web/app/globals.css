@@ -166,3 +166,22 @@ h1 em, .note-panel h2 em { font-weight: normal; color: var(--accent-4); }
 .device-kind { color: var(--muted-2); font-size: 12px; margin-left: 8px; text-transform: capitalize; }
 .device-status { font-size: 13px; margin-top: 4px; }
 .device-note { color: var(--muted-2); font-size: 11px; margin-top: 2px; }
+
+.auth-page { min-height: 100svh; display: grid; place-items: center; padding: 24px; }
+.auth-card { width: min(100%, 440px); padding: 36px; display: grid; gap: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 48px #173c3012; }
+.auth-card .brand { margin-bottom: 10px; width: fit-content; }
+.auth-card .eyebrow { margin-top: 8px; }
+.auth-card h1 { font-size: 40px; margin: 0; }
+.auth-description, .auth-footnote { color: var(--muted); font-size: 14px; line-height: 1.6; }
+.auth-form { display: grid; gap: 10px; }
+.auth-form label { font-size: 13px; font-weight: 700; }
+.auth-form input { width: 100%; min-height: 44px; padding: 10px 12px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 6px; font: inherit; margin-bottom: 8px; }
+.auth-form input:focus-visible, .auth-submit:focus-visible, .auth-deny:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+.auth-submit, .auth-deny { min-height: 44px; padding: 10px 16px; border: 1px solid var(--forest); border-radius: 6px; font: inherit; font-weight: 700; cursor: pointer; }
+.auth-submit { color: #fff; background: var(--forest); }
+.auth-deny { color: var(--ink); background: var(--surface); border-color: var(--line); }
+.auth-submit:disabled, .auth-deny:disabled { cursor: wait; opacity: .65; }
+.auth-error { color: #a32626; font-size: 13px; line-height: 1.5; }
+.scope-list { margin: 0; padding: 14px 14px 14px 34px; color: var(--muted); background: var(--surface-2); border-radius: 6px; line-height: 1.8; }
+.consent-actions { display: grid; gap: 10px; }
+@media (max-width: 500px) { .auth-page { padding: 16px; } .auth-card { padding: 25px; } }

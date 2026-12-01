@@ -45,7 +45,15 @@ func BuildRouter(ctx context.Context, config Config) (http.Handler, func(), erro
 		return nil, func() {}, fmt.Errorf("verify database role: %w", err)
 	}
 
-	verifier, err := authn.NewAuth0Verifier(ctx, config.Auth, nil)
+	var verifier authn.Verifier
+	switch config.AuthProvider {
+	case "auth0":
+		verifier, err = authn.NewAuth0Verifier(ctx, config.Auth, nil)
+	case "better-auth":
+		verifier, err = authn.NewBetterAuthVerifier(ctx, config.BetterAuth, nil)
+	default:
+		err = fmt.Errorf("unsupported authentication provider %q", config.AuthProvider)
+	}
 	if err != nil {
 		cleanup()
 		return nil, func() {}, fmt.Errorf("create auth verifier: %w", err)
@@ -53,7 +61,11 @@ func BuildRouter(ctx context.Context, config Config) (http.Handler, func(), erro
 
 	reader := postgres.NewMembershipReader(postgres.NewDB(pool))
 	siteService := site.NewService(postgres.NewSiteReader(postgres.NewDB(pool)))
-	log.Printf("protected routes enabled for issuer %s", config.Auth.Issuer)
+	issuer := config.Auth.Issuer
+	if config.AuthProvider == "better-auth" {
+		issuer = config.BetterAuth.Issuer
+	}
+	log.Printf("protected routes enabled for provider %s and issuer %s", config.AuthProvider, issuer)
 
 	return httpapi.NewRouter(
 		httpapi.WithCORS(config.CORSAllowedOrigin),

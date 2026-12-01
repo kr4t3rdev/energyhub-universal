@@ -3,7 +3,7 @@ import SwiftUI
 struct ContentView: View {
     let site: SiteOverview
 
-    @StateObject private var authSession = Auth0Session()
+    @StateObject private var authSession = AuthSession()
     @State private var organizations: [Organization] = []
     @State private var isLoadingOrganizations = true
     @State private var organizationsError: String? = nil

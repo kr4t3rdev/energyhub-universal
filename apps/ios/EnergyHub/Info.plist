@@ -4,6 +4,16 @@
 <dict>
 	<key>APIBaseURL</key>
 	<string>https://api.energyhub.kr4t3rdev.xyz</string>
+	<key>AuthProvider</key>
+	<string>$(AUTH_PROVIDER)</string>
+	<key>BetterAuthAudience</key>
+	<string>$(BETTER_AUTH_AUDIENCE)</string>
+	<key>BetterAuthClientId</key>
+	<string>$(BETTER_AUTH_CLIENT_ID)</string>
+	<key>BetterAuthIssuer</key>
+	<string>$(BETTER_AUTH_ISSUER)</string>
+	<key>BetterAuthRedirectURI</key>
+	<string>com.energyhub.universal://oauth/callback</string>
 	<key>Auth0Audience</key>
 	<string>https://api.energyhub.kr4t3rdev.xyz</string>
 	<key>Auth0ClientId</key>
