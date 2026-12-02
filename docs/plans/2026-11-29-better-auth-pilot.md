@@ -13,12 +13,50 @@ despliegues ni conexiones a Railway.
 - Se verificó en PostgreSQL el registro de `EnergyHub iOS local` como cliente
   nativo sin secreto, con PKCE obligatorio, vinculado a
   `https://api.energyhub.local` (RS256, 300 segundos).
-- El iPhone físico volvió a estar disponible y emparejado en `devicectl`.
-  Desde el Mac se verificaron discovery, JWKS, login de una cuenta sintética,
-  consentimiento y canje del código con PKCE. Better Auth devolvió un access
-  token `at+jwt` RS256 de 300 segundos y un refresh token. Falta habilitar HTTPS
-  local de confianza para el dispositivo y verificar desde la app la membresía
-  `owner`, el sitio y el aislamiento.
+
+## Verificación local completa — 2026-12-01
+
+Con Better Auth en `127.0.0.1:3410` y la API Go en `127.0.0.1:8410/8411` con
+`AUTH_PROVIDER=better-auth`:
+
+- Membresía `owner` otorgada explícitamente al `sub` del piloto
+  (`kCrt862dyqdbTqPnTPOtZPwBqWASa0Fi`) con `cmd/membership grant`; organización
+  `energyhub-test` y sitio `Casa de prueba iOS` creados por el mismo CLI.
+- `GET /v1/organizations` → 200 con `EnergyHub Pruebas` y rol `owner`.
+- Sitios, resumen y dispositivos del sitio → 200.
+- Sin token → 401; sitio de otra organización → 403.
+- Access token renovado con `refresh_token` → 200; ID token → 401.
+- `go test -race ./...` en verde.
+
+## Entorno hospedado aislado — 2026-12-01
+
+- PostgreSQL dedicada `energyhub-better-auth-pilot` (Neon, plan gratuito) con el
+  mismo esquema: 30 sentencias aplicadas y 12 tablas verificadas; solo Preview.
+- issuer HTTPS público en `https://energyhub-auth-pilot-web.vercel.app`
+  (proyecto aislado `energyhub-auth-pilot-web`, con la autenticación de Vercel
+  desactivada solo en ese proyecto). `GET /.well-known/openid-configuration` y
+  `/jwks` responden 200; el issuer publicado incluye `/api/better-auth`.
+- Cliente nativo público `02815ee9-dee5-4535-b9af-902d444fe0b7` con PKCE
+  obligatorio y recurso `https://energyhub-auth-pilot-api.vercel.app`
+  (RS256, 300 s), verificado en la base hospedada.
+- Flujo hospedado real: login, consentimiento y canje con PKCE correctos. El
+  token resultante es `at+jwt` RS256 de 300 s y lleva
+  `iss`, `aud` del recurso API, `azp`, `client_id` y `scope`.
+- Verificación criptográfica independiente contra el JWKS del issuer hospedado:
+  firma RS256 válida, `kid` presente, issuer y audiencia coincidentes, y
+  expiración con ~302 s restantes medida contra la fecha del propio issuer.
+
+## Bloqueo conocido: reloj del Mac adelantado ~1 hora
+
+- El reloj del Mac está unos 60 minutos por delante de la hora real. Los tokens del
+  issuer hospedado se emiten con la hora correcta, así que `oidc` los registra
+  como caducados y la API Go responde 401. No es un defecto del piloto.
+- El usuario optó por no corregir la hora del sistema en esta sesión, de modo
+  que la validación remota de extremo a extremo queda pendiente hasta
+  sincronizar el reloj (`sudo sntp -sS time.apple.com`) o usar otro host.
+- Evidencia recopilada: la criptografía, el issuer, la audiencia y la expiración
+  del token hospedado son correctos; la ruta Go se verificó íntegra con el
+  issuer local.
 
 ## Decisiones de seguridad
 
