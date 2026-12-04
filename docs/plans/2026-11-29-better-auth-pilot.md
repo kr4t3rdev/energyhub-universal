@@ -148,3 +148,53 @@ cuentas por coincidencia de correo.
   piloto en un iPhone físico; abrir `EnergyHub Pruebas → Sitios → Casa de prueba
   iOS` y comprobar el rol `owner`.
 - Mantener Auth0 activo hasta que esa evidencia y el CI estén completos.
+
+## API hospedada aislada — 2026-12-02 (superado el 2026-12-03)
+
+- Se provisionó Neon `energyhub-api-pilot` y se conectó únicamente al proyecto
+  Vercel aislado `energyhub-auth-pilot-api`. Las variables están en un archivo
+  local ignorado; no se copiaron credenciales al repositorio.
+- La conexión PostgreSQL directa desde este Mac terminó con cierre remoto. La
+  consulta de solo lectura por el driver HTTPS de Neon confirmó que el rol
+  provisionado `neondb_owner` no es superusuario y tiene `CREATEROLE`.
+- El bootstrap del backend no es compatible con este rol gestionado: falla
+  cerrado al intentar configurar `BYPASSRLS` para `energyhub_owner`, permiso que
+  Neon reserva a superusuarios. La sentencia transaccional de creación de roles
+  no dejó roles `energyhub_*`; no se aplicaron migraciones ni se desplegó la API
+  tenant completa.
+- Se descartó Neon para la base de la API y se recurrió a Railway (ver abajo).
+  No se relajó RLS ni se cambió el bootstrap.
+
+## API hospedada completa en Railway — 2026-12-03
+
+- Base de datos: proyecto Railway **nuevo y aislado** `energyhub-auth-pilot-db`
+  (no es `energyhub-testing`), PostgreSQL 18 con proxy TCP público y TLS. La base
+  Better Auth del issuer permanece en su Neon independiente.
+- Bootstrap aplicado como superusuario: roles `energyhub_runtime`,
+  `energyhub_admin`, grupos administrativos y `energyhub_owner` con `BYPASSRLS`,
+  y todas las aserciones del script en verde. Las contraseñas de runtime y admin
+  se generaron en el equipo y solo viven en un archivo local ignorado.
+- Migraciones: 8 aplicadas con `MIGRATION_DATABASE_URL`; el rol runtime lee la
+  organización de prueba con rol `owner` y PostgreSQL le deniega la escritura
+  directa.
+- Datos del piloto creados por CLI: organización `energyhub-test`
+  (`EnergyHub Pruebas`), sitio `Casa de prueba iOS` (`America/New_York`) y
+  membresía `owner` concedida explícitamente al `sub` de Better Auth.
+- Despliegue de la API completa en el proyecto Vercel aislado
+  `energyhub-auth-pilot-api`: `dpl_FNMw7rJ4MvdkSHMgW6jMkFupWxGQ`, `READY`. Solo
+  tiene `AUTH_PROVIDER=better-auth`, `BETTER_AUTH_ISSUER`,
+  `BETTER_AUTH_AUDIENCE` y `DATABASE_URL` con el rol runtime; no tiene
+  credencial administrativa ni de migración.
+- E2E hospedado con un access token real de 300 s, issuer, audiencia y
+  `client_id` correctos, validado por la propia API en Vercel:
+  - `/health` 200; `/v1/me` y `/v1/organizations` 200 con
+    `EnergyHub Pruebas` y rol `owner`.
+  - Sitios, resumen y dispositivos 200; el resumen devuelve `readings: []`,
+    `devices: []` y `updatedAt: null`.
+  - Organización ajena 403; sitio inexistente 404; sin token 401; ID token 401.
+  - Access token renovado con `refresh_token` 200.
+- El recurso Neon `energyhub-api-pilot` se desconectó del proyecto Vercel; no se
+  borró la base Better Auth ni se tocó Neon del issuer.
+- No se modificó la producción de Railway ni la de Vercel, no se cambió el reloj
+  del Mac y las pruebas iOS siguen omitidas. La verificación de expiración la
+  realizó el servidor de Vercel, con reloj correcto.
