@@ -193,8 +193,9 @@ cuentas por coincidencia de correo.
     `devices: []` y `updatedAt: null`.
   - Organización ajena 403; sitio inexistente 404; sin token 401; ID token 401.
   - Access token renovado con `refresh_token` 200.
-- El recurso Neon `energyhub-api-pilot` se desconectó del proyecto Vercel; no se
-  borró la base Better Auth ni se tocó Neon del issuer.
+- El recurso Neon `energyhub-api-pilot` se desconectó del proyecto Vercel y se
+  eliminó después, junto con la copia local de sus credenciales. No se borró la
+  base Better Auth ni se tocó Neon del issuer.
 - No se modificó la producción de Railway ni la de Vercel, no se cambió el reloj
   del Mac y las pruebas iOS siguen omitidas. La verificación de expiración la
   realizó el servidor de Vercel, con reloj correcto.
